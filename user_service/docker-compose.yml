@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  user_service-db:
+    image: postgres:15
+    container_name: user_service-db-1
+    environment:
+      POSTGRES_DB: user_service_db
+      POSTGRES_USER: db_user
+      POSTGRES_PASSWORD: db_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  migrate:
+    build: .
+    command: python manage.py migrate
+    volumes:
+      - .:/app
+    depends_on:
+      - user_service-db
+    environment:
+      - DEBUG=1
+      - DB_NAME=user_service_db
+      - DB_USER=db_user
+      - DB_PASSWORD=db_password
+      - DB_HOST=user_service-db
+      - DB_PORT=5432
+
+  web:
+    build: .
+    command: gunicorn user_service.wsgi:application --bind 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - user_service-db
+      - migrate
+    environment:
+      - DEBUG=1
+      - DB_NAME=user_service_db
+      - DB_USER=db_user
+      - DB_PASSWORD=db_password
+      - DB_HOST=user_service-db
+      - DB_PORT=5432
+
+volumes:
+  postgres_data:

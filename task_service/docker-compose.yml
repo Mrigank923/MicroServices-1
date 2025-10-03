@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  task_service-db:
+    image: postgres:15
+    container_name: task_service-db-1
+    environment:
+      POSTGRES_DB: task_service_db
+      POSTGRES_USER: db_user
+      POSTGRES_PASSWORD: db_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  migrate:
+    build: .
+    command: python manage.py migrate
+    volumes:
+      - .:/app
+    depends_on:
+      - task_service-db
+    environment:
+      - DEBUG=1
+      - DB_NAME=task_service_db
+      - DB_USER=db_user
+      - DB_PASSWORD=db_password
+      - DB_HOST=task_service-db
+      - DB_PORT=5432
+
+  web:
+    build: .
+    command: gunicorn task_service.wsgi:application --bind 0.0.0.0:8001
+    volumes:
+      - .:/app
+    ports:
+      - "8001:8001"
+    depends_on:
+      - task_service-db
+      - migrate
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - DEBUG=1
+      - DB_NAME=task_service_db
+      - DB_USER=db_user
+      - DB_PASSWORD=db_password
+      - DB_HOST=task_service-db
+      - DB_PORT=5432
+
+volumes:
+  postgres_data:
